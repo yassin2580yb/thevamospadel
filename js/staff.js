@@ -1,11 +1,11 @@
-import { sb, state, setting, loadSettings } from './db.js?v=1796858910';
-import { BUILD_ID } from './config.js?v=1796858910';
-import { can, canAny } from './perms.js?v=1796858910';
-import { penaltyModal } from './records.js?v=1796858910';
-import { notifyCardHTML, wireNotifyCard } from './notifycard.js?v=1796858910';
-import { EVAL_GROUPS } from './evaldefs.js?v=1796858910';
-import { esc, icon, toast, openModal, confirmBox, fmtDay, fmtTime, fmtDayLong, dnum, dmon, dow, money, rel, dayKey, cairoISO, todayStr, hhmm, hhmm12, hmparts, searchSelect, searchRows } from './ui.js?v=1796858910';
-import { openPalette } from './palette.js?v=1796858910';
+import { sb, state, setting, loadSettings } from './db.js?v=1796858911';
+import { BUILD_ID } from './config.js?v=1796858911';
+import { can, canAny } from './perms.js?v=1796858911';
+import { penaltyModal } from './records.js?v=1796858911';
+import { notifyCardHTML, wireNotifyCard } from './notifycard.js?v=1796858911';
+import { EVAL_GROUPS } from './evaldefs.js?v=1796858911';
+import { esc, icon, toast, openModal, confirmBox, fmtDay, fmtTime, fmtDayLong, dnum, dmon, dow, money, rel, dayKey, cairoISO, todayStr, hhmm, hhmm12, hmparts, searchSelect, searchRows } from './ui.js?v=1796858911';
+import { openPalette } from './palette.js?v=1796858911';
 
 const uid = () => state.session.user.id;
 const isAdmin = () => can('staff.manage');
@@ -119,7 +119,7 @@ export async function dash() {
           <div class="list">
             ${can('bookings.view') ? reqs.slice(0, 4).map((b) => `<div class="item"><div class="body"><b>${esc(nameOf(profs.map, b.player_id))}</b><span>${esc(b.sessions?.title || 'Session')} · ${fmtDay(b.sessions?.starts_at || b.created_at)}</span></div><a class="btn xs lime" href="#/staff/bookings">Review</a></div>`).join('') : ''}
             ${pendingPays.slice(0, 3).map((p) => `<div class="item"><div class="body"><b>${money(p.amount)} EGP · ${esc(nameOf(profs.map, p.player_id))}</b><span>InstaPay payment to confirm</span></div><a class="btn xs ghost" href="#/staff/payments">Open</a></div>`).join('')}
-            ${pending ? `<div class="item"><div class="body"><b>${pending} signup${pending > 1 ? 's' : ''} pending</b><span>Approve new players</span></div><a class="btn xs ghost" href="#/staff/players">Review</a></div>` : ''}
+            ${pending ? `<div class="item"><div class="body"><b>${pending} signup${pending > 1 ? 's' : ''} pending</b><span>Approve new players</span></div><a class="btn xs ghost" href="#/staff/players?f=pending">Review</a></div>` : ''}
             ${!reqs.length && !pendingPays.length && !pending ? `<div class="empty"><b>All clear</b>Nothing needs your attention.</div>` : ''}          </div>
         </div>
         <div class="grid2" style="gap:12px">
@@ -485,12 +485,26 @@ export async function bookingsPage() {
 }
 
 /* =============================================================== players */
-export async function playersPage() {
+export async function playersPage(params) {
   const node = document.createElement('div');
-  let q = '', rows = [], total = 0, acc = {}, timer = null, coaches = [], freezes = [];
+  let q = '', all = [], rows = [], acc = {}, timer = null, coaches = [], freezes = [];
+  /* the people list is split into the groups the academy actually works in:
+     the ones still waiting for approval, the approved players, coaches and admins.
+     A coach or an admin is never "waiting" even though they also have a profile row. */
+  const GROUPS = [
+    ['all', 'Everyone', () => true, 'Everybody with an account.'],
+    ['pending', 'Waiting', (p) => p.role === 'player' && p.status === 'pending', 'New sign-ups nobody has approved yet.'],
+    ['approved', 'Approved', (p) => p.role === 'player' && p.status !== 'pending', 'Players who are through the door, whatever their account is doing now.'],
+    ['coach', 'Coaches', (p) => p.role === 'coach', 'Coaches on the staff side.'],
+    ['admin', 'Admins', (p) => p.role === 'admin', 'People who can see the whole academy.'],
+  ];
+  const groupTest = (k) => (GROUPS.find((g) => g[0] === k) || GROUPS[0])[2];
+  let group = (params && params.get && params.get('f')) || 'all';
+  if (!GROUPS.some((g) => g[0] === group)) group = 'all';
 
   node.innerHTML = `
     <div id="frzbox"></div>
+    <div class="row" id="grp" style="margin-bottom:12px;gap:8px;flex-wrap:wrap"></div>
     <div class="row" style="margin-bottom:14px;gap:10px;flex-wrap:wrap">
       <input class="inp" id="q" placeholder="Search name, email or phone" style="max-width:320px" autocomplete="off">
       <span class="small muted" id="cnt"></span>
@@ -498,27 +512,42 @@ export async function playersPage() {
     <div class="list" id="lst"><div class="empty"><b>Searching…</b></div></div>`;
 
   const fetchRows = async () => {
-    const term = q.trim().replace(/[%,()*]/g, ' ').trim();
-    let query = sb.from('profiles')
-      .select('id,full_name,phone,level,role,status,email,coach_id,notify_prefs,frozen_at', { count: 'exact' })
+    const { data, error } = await sb.from('profiles')
+      .select('id,full_name,phone,level,role,status,email,coach_id,notify_prefs,frozen_at')
       .is('archived_at', null)
       .order('status', { ascending: true })
       .order('full_name', { ascending: true })
-      .limit(60);
-    if (term) query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%`);
-    const { data, count, error } = await query;
-    if (error) { toast(error.message, 'bad'); rows = []; total = 0; return; }
-    rows = data || [];
-    total = count || 0;
+      .limit(500);
+    if (error) { toast(error.message, 'bad'); all = []; return; }
+    all = data || [];
     if (!coaches.length) { const { data: cs } = await sb.from('public_coaches').select('id,full_name'); coaches = cs || []; }
     const { data: fr } = await sb.from('freeze_requests').select('id,player_id,kind,reason,requested_at').eq('status', 'requested').order('requested_at');
     freezes = fr || [];
+  };
+
+  const view = () => {
+    const term = q.trim().toLowerCase();
+    const inGroup = all.filter(groupTest(group));
+    if (!term) return inGroup;
+    return inGroup.filter((p) => [p.full_name, p.email, p.phone].some((v) => String(v || '').toLowerCase().includes(term)));
+  };
+
+  const loadAcc = async (list) => {
     acc = {};
-    const ids = rows.map((r) => r.id);
-    if (ids.length) {
-      const { data: ac } = await sb.from('v_player_account').select('*').in('player_id', ids);
-      acc = Object.fromEntries((ac || []).map((a) => [a.player_id, a]));
-    }
+    const ids = list.map((r) => r.id);
+    if (!ids.length) return;
+    const { data: ac } = await sb.from('v_player_account').select('*').in('player_id', ids);
+    acc = Object.fromEntries((ac || []).map((a) => [a.player_id, a]));
+  };
+
+  const paintChips = () => {
+    const el = node.querySelector('#grp');
+    if (!el) return;
+    el.innerHTML = GROUPS.map(([k, label, test]) => {
+      const n = all.filter(test).length;
+      return `<button type="button" class="btn xs ${k === group ? 'lime' : 'ghost'}" data-g="${k}">${label} <span class="badge n" style="margin-left:2px">${n}</span></button>`;
+    }).join('');
+    el.querySelectorAll('[data-g]').forEach((b) => { b.onclick = async () => { group = b.dataset.g; rows = view(); await loadAcc(rows); paint(); }; });
   };
 
   const paint = () => {
@@ -558,7 +587,11 @@ export async function playersPage() {
         };
       });
     }
-    node.querySelector('#cnt').textContent = rows.length ? `${rows.length} of ${total} ${total === 1 ? 'person' : 'people'}` : '';
+    paintChips();
+    const gTotal = all.filter(groupTest(group)).length;
+    node.querySelector('#cnt').textContent = rows.length
+      ? (rows.length === gTotal ? `${gTotal} ${gTotal === 1 ? 'person' : 'people'}` : `${rows.length} of ${gTotal} shown`)
+      : '';
     lst.innerHTML = rows.length ? rows.map((p) => {
       const a = acc[p.id] || {};
       const owed = Math.max(Number(a.charged || 0) - Number(a.paid || 0), 0);
@@ -570,7 +603,7 @@ export async function playersPage() {
         <div class="row" style="gap:6px;margin-top:6px"><span class="badge ${c}">${l}</span>${p.role === 'player' ? `<span class="badge n">${Number(a.total_sessions || 0)} total</span><span class="badge n">${Number(a.used_sessions || 0)} used</span><span class="badge ${left > 0 ? 'g' : 'r'}">${left} left</span>${owed > 0 ? `<span class="badge y">${money(owed)} EGP owed</span>` : ''}` : ''}</div></div>
         <div class="acts">
           ${p.role === 'player' ? `<a class="btn xs ghost" href="#/staff/player/${p.id}">Record</a>` : ''}
-          ${p.status === 'pending' && can('players.manage') ? `<button class="btn xs lime" data-approve="${p.id}">Approve</button>` : ''}
+          ${p.role === 'player' && p.status === 'pending' && can('players.manage') ? `<button class="btn xs lime" data-approve="${p.id}">Approve</button>` : ''}
           ${can('players.manage') && p.role === 'player' && p.status === 'active' ? `<button class="btn xs ghost" data-credits="${p.id}">Add sessions</button>` : ''}
           ${can('staff.manage') && p.role === 'player' && p.status === 'active' ? `<button class="btn xs ghost" data-coach="${p.id}">Make coach</button>` : ''}
           ${can('staff.manage') && p.role !== 'admin' ? `<button class="btn xs ghost" data-mkadmin="${p.id}">Make admin</button>` : ''}
@@ -579,7 +612,7 @@ export async function playersPage() {
           ${can('players.manage') && p.status === 'frozen' ? `<button class="btn xs lime" data-thaw="${p.id}">End freeze</button>` : ''}
           ${can('players.manage') && p.role === 'player' ? `<button class="btn xs ghost" data-notif="${p.id}">Notifications</button>` : ''}
         </div></div>`;
-    }).join('') : `<div class="empty"><b>${q ? 'Nobody matches that' : 'No players yet'}</b>${q ? 'Try a different name, email or phone.' : 'Sign-ups show up here for approval.'}</div>`;
+    }).join('') : `<div class="empty"><b>${q ? 'Nobody matches that' : (group === 'pending' ? 'Nobody is waiting for approval' : 'Nobody in this group yet')}</b>${q ? 'Try a different name, email or phone.' : (GROUPS.find((g) => g[0] === group) || GROUPS[0])[3]}</div>`;
 
     const role = async (id, r, st) => {
       const patch = {};
@@ -624,6 +657,8 @@ export async function playersPage() {
   const load = async () => {
     node.querySelector('#lst').innerHTML = `<div class="empty"><b>Searching…</b></div>`;
     await fetchRows();
+    rows = view();
+    await loadAcc(rows);
     paint();
   };
 
@@ -631,7 +666,7 @@ export async function playersPage() {
   input.oninput = () => {
     q = input.value;
     clearTimeout(timer);
-    timer = setTimeout(load, 300);
+    timer = setTimeout(async () => { rows = view(); await loadAcc(rows); paint(); }, 250);
   };
 
   await load();
@@ -852,7 +887,7 @@ export async function evalsPage() {
   }
   const node = document.createElement('div');
   node.innerHTML = `
-    <div class="grid2" style="align-items:start">
+    <div class="grid2 evalgrid" style="align-items:start">
       <div class="card">
         <h3 style="margin:0 0 4px">New evaluation</h3>
         <p class="hint">Tap a score for each shot and skill: 1 needs work, 5 strong. Skip anything you did not see today. They see it in their account straight away.</p>

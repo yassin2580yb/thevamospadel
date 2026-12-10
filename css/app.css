@@ -672,6 +672,12 @@ html[data-theme="light"] select.inp option,html[data-theme="light"] select.inp o
   /* the dashboard's Today + Waiting row is two cards of long text and a button:
      side by side on a phone it squeezes the text down to a few characters per line */
   .grid2.dashrow{grid-template-columns:1fr}
+  /* the evaluation form and its Recent column: a shot name next to five score buttons
+     has no room in half a phone, so the name takes its own line */
+  .grid2.evalgrid{grid-template-columns:1fr}
+  .evalrow{flex-wrap:wrap}
+  .evalrow .nm{flex:1 1 100%}
+  .sc{flex:none;margin-left:auto}
   .stat{padding:14px 13px 12px}
   .stat .v{font-size:30px}
   .stat .v small{font-size:13px}
