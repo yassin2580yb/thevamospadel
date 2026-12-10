@@ -1,6 +1,8 @@
-import { pushState, enable, register } from './push.js?v=1796858907';
-import { esc, icon, openModal, isIOS, standalone, toast } from './ui.js?v=1796858907';
-import { state } from './db.js?v=1796858907';
+import { pushState, enable, register } from './push.js?v=1796858908';
+import { esc, icon, openModal, isIOS, standalone, toast } from './ui.js?v=1796858908';
+import { state } from './db.js?v=1796858908';
+
+const appHost = () => { try { return location.hostname.replace(/^www\./, '') || 'this site'; } catch (e) { return 'this site'; } };
 
 /* The card is deliberately not dismissible. It stays on the dashboard on every
    sign-in until notifications are actually set up for this person: permission
@@ -35,7 +37,7 @@ export function notifyCardHTML() {
     : grantedNoToken
       ? 'Your browser allows notifications but this device is not registered yet. Tap below to finish.'
       : denied
-        ? 'Your browser is blocking notifications for this site. Allow them in the browser settings for yassin2580yb.github.io, then come back.'
+        ? 'Your browser is blocking notifications for this site. Allow them in the browser settings for ' + appHost() + ', then come back.'
         : unsupported
           ? 'This browser cannot show notifications. On iPhone, add Vamos to your Home Screen and open it from the icon. On a computer, use Chrome, Edge or Firefox.'
           : 'New bookings, confirmed payments and session reminders reach you even when the app is closed.';

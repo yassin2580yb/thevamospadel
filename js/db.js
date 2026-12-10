@@ -1,4 +1,4 @@
-import { CFG } from './config.js?v=1796858907';
+import { CFG } from './config.js?v=1796858908';
 
 export const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {
   auth: {
@@ -101,20 +101,25 @@ export async function markOnboarded() {
   if (state.me) state.me.onboarded_at = new Date().toISOString();
 }
 
+/* the address the app is being served from, so the copy never names a host by hand */
+function appHost() {
+  try { return location.hostname.replace(/^www\./, '') || 'this site'; } catch (e) { return 'this site'; }
+}
+
 function passkeyMsg(err) {
   const name = (err && err.name) || '';
   const raw = String((err && (err.message || err.error_description)) || err || '').trim();
   const s = raw.toLowerCase();
   try { console.warn('[passkey]', name, raw, 'origin=' + location.origin); } catch {}
   if (name === 'SecurityError' || s.includes('relying party') || s.includes('rpid') || s.includes('rp id') || s.includes('registrable domain'))
-    return 'Passkey domain mismatch: this page is ' + location.origin + ' but the passkey domain is not yassin2580yb.github.io.';
+    return 'Face ID is set up for a different address than this page (' + location.origin + '). Open the app from its usual link and try again, or sign in with your password.';
   if (name === 'InvalidStateError') return 'This device already has a passkey for that account. Use it, or sign in with your password.';
   if (name === 'NotSupportedError' || s.includes('not supported')) return 'This browser cannot use passkeys. Sign in with your password.';
   if (name === 'NotAllowedError' || s.includes('not allowed') || s.includes('timed out') || s.includes('cancel') || s.includes('abort'))
     return 'Face ID was dismissed or timed out. Tap again, or sign in with your password.';
   if (s.includes('passkey support is disabled') || s.includes('passkeys are disabled')) return 'Passkeys are switched off in the Supabase auth settings.';
   if (s.includes('credential verification failed') || (err && err.code === 'webauthn_verification_failed'))
-    return 'This Face ID passkey is not registered with the academy any more. Delete it in your phone Passwords for yassin2580yb.github.io, sign in with your password, then add Face ID again from your profile.';
+    return 'This Face ID passkey is not registered with the academy any more. Delete it in your phone Passwords for ' + appHost() + ', sign in with your password, then add Face ID again from your profile.';
   if (s.includes('invalid') || s.includes('verif') || s.includes('challenge')) return 'The server rejected the passkey (' + raw.slice(0, 90) + ').';
   return raw ? (name ? name + ': ' : '') + raw.slice(0, 120) : 'Passkey sign-in failed for an unknown reason.';
 }

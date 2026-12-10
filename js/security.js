@@ -1,5 +1,7 @@
-import { icon, toast } from './ui.js?v=1796858907';
-import { passkeySupported, hasPasskey, registerPasskey } from './db.js?v=1796858907';
+import { icon, toast } from './ui.js?v=1796858908';
+import { passkeySupported, hasPasskey, registerPasskey } from './db.js?v=1796858908';
+
+const appHost = () => { try { return location.hostname.replace(/^www\./, '') || 'this site'; } catch (e) { return 'this site'; } };
 
 /* Shared Face ID / passkey block: shown on the player profile and in the staff menu. */
 export function passkeyCardHTML() {
@@ -12,7 +14,7 @@ export function passkeyCardHTML() {
     <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap">
       <button class="btn lime sm" id="pkadd">${icon('user', 15)} Add this device</button>
     </div>
-    <p class="hint" id="pkhint" style="margin-top:10px">If Face ID stops working, delete the old passkey in your phone's Passwords for yassin2580yb.github.io, then add it again here.</p>
+    <p class="hint" id="pkhint" style="margin-top:10px">If Face ID stops working, delete the old passkey in your phone's Passwords for ${appHost()}, then add it again here.</p>
   </div>`;
 }
 
