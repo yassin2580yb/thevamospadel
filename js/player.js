@@ -1,9 +1,9 @@
-import { sb, state, setting, rpc } from './db.js?v=1796858912';
-import { esc, icon, toast, openModal, confirmBox, fmtDay, fmtTime, fmtDayLong, dnum, dmon, dow, money, rel, copyText, go, dayKey, isIOS, standalone } from './ui.js?v=1796858912';
-import { pushState, enable as enablePush, disable as disablePush } from './push.js?v=1796858912';
-import { notifyCardHTML, wireNotifyCard } from './notifycard.js?v=1796858912';
-import { passkeyCardHTML, wirePasskeyCard } from './security.js?v=1796858912';
-import { EVAL_GROUPS, scoredItems } from './evaldefs.js?v=1796858912';
+import { sb, state, setting, rpc } from './db.js?v=1796858913';
+import { esc, icon, toast, openModal, confirmBox, fmtDay, fmtTime, fmtDayLong, dnum, dmon, dow, money, rel, copyText, go, dayKey, isIOS, standalone } from './ui.js?v=1796858913';
+import { pushState, enable as enablePush, disable as disablePush } from './push.js?v=1796858913';
+import { notifyCardHTML, wireNotifyCard } from './notifycard.js?v=1796858913';
+import { passkeyCardHTML, wirePasskeyCard } from './security.js?v=1796858913';
+import { EVAL_GROUPS, scoredItems } from './evaldefs.js?v=1796858913';
 
 const uid = () => state.session.user.id;
 
@@ -149,12 +149,18 @@ async function cancelFlow(b) {
   openModal({
     title: 'Cancel this session',
     hint: `${s.title || 'Session'} on ${fmtDayLong(s.starts_at)} at ${fmtTime(s.starts_at)}.${soon && b.status === 'confirmed' ? ' This is inside the ' + hrs + 'h window.' : ''}`,
-    body: `<label class="field"><span>Why are you cancelling?</span><input class="inp" id="cr" placeholder="Something came up"></label>
+    body: `<label class="field"><span>Why are you cancelling?</span><input class="inp" id="cr" placeholder="Something came up" oninput="var e=document.getElementById('crerr');if(e)e.style.display='none'"></label>
+      <p class="tiny" id="crerr" style="margin:6px 0 0;color:var(--red);display:none">Add a short reason so the academy knows what happened.</p>
       <p class="tiny muted" style="margin:8px 0 0">The academy sees your reason and decides what happens next. Nothing is deducted automatically.</p>`,
     actions: [{ label: 'Keep my place', cls: 'ghost' }, {
       label: 'Cancel session', cls: 'danger', onClick: async (n) => {
         const reason = n.querySelector('#cr').value.trim();
-        if (!reason) { toast('Add a short reason', 'bad'); return false; }
+        const err = n.querySelector('#crerr');
+        if (!reason) {
+          if (err) err.style.display = '';
+          n.querySelector('#cr').focus();
+          return false;
+        }
         try { await rpc('cancel_booking_with_reason', { p_booking: b.id, p_reason: reason }); toast('Cancelled. The academy will look at it.', 'good'); rerender(); return true; }
         catch (e) { toast(e.message, 'bad'); return false; }
       },
@@ -730,7 +736,7 @@ export async function profile() {
       toast('Request sent. The academy will review it.', 'good'); rerender();
     } }],
   });
-  node.querySelector('#out').onclick = async () => { await (await import('./db.js?v=1796858912')).signOut(); go('#/'); };
+  node.querySelector('#out').onclick = async () => { await (await import('./db.js?v=1796858913')).signOut(); go('#/'); };
   wirePasskeyCard(node);
   return { title: 'Profile', sub: 'Details, notifications, account', node };
 }

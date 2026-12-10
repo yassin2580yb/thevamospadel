@@ -1,6 +1,6 @@
-import { pushState, enable, register } from './push.js?v=1796858912';
-import { esc, icon, openModal, isIOS, standalone, toast } from './ui.js?v=1796858912';
-import { state } from './db.js?v=1796858912';
+import { pushState, enable, register } from './push.js?v=1796858913';
+import { esc, icon, openModal, isIOS, standalone, toast } from './ui.js?v=1796858913';
+import { state } from './db.js?v=1796858913';
 
 const appHost = () => { try { return location.hostname.replace(/^www\./, '') || 'this site'; } catch (e) { return 'this site'; } };
 
