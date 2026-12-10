@@ -1,5 +1,5 @@
-import { icon, toast } from './ui.js?v=1796858909';
-import { passkeySupported, hasPasskey, registerPasskey } from './db.js?v=1796858909';
+import { icon, toast } from './ui.js?v=1796858910';
+import { passkeySupported, hasPasskey, registerPasskey } from './db.js?v=1796858910';
 
 const appHost = () => { try { return location.hostname.replace(/^www\./, '') || 'this site'; } catch (e) { return 'this site'; } };
 
