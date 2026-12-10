@@ -1,11 +1,11 @@
-import { sb, state, setting, loadSettings } from './db.js?v=1796858911';
-import { BUILD_ID } from './config.js?v=1796858911';
-import { can, canAny } from './perms.js?v=1796858911';
-import { penaltyModal } from './records.js?v=1796858911';
-import { notifyCardHTML, wireNotifyCard } from './notifycard.js?v=1796858911';
-import { EVAL_GROUPS } from './evaldefs.js?v=1796858911';
-import { esc, icon, toast, openModal, confirmBox, fmtDay, fmtTime, fmtDayLong, dnum, dmon, dow, money, rel, dayKey, cairoISO, todayStr, hhmm, hhmm12, hmparts, searchSelect, searchRows } from './ui.js?v=1796858911';
-import { openPalette } from './palette.js?v=1796858911';
+import { sb, state, setting, loadSettings } from './db.js?v=1796858912';
+import { BUILD_ID } from './config.js?v=1796858912';
+import { can, canAny } from './perms.js?v=1796858912';
+import { penaltyModal } from './records.js?v=1796858912';
+import { notifyCardHTML, wireNotifyCard } from './notifycard.js?v=1796858912';
+import { EVAL_GROUPS } from './evaldefs.js?v=1796858912';
+import { esc, icon, toast, openModal, confirmBox, fmtDay, fmtTime, fmtDayLong, dnum, dmon, dow, money, rel, dayKey, cairoISO, todayStr, hhmm, hhmm12, hmparts, searchSelect, searchRows } from './ui.js?v=1796858912';
+import { openPalette } from './palette.js?v=1796858912';
 
 const uid = () => state.session.user.id;
 const isAdmin = () => can('staff.manage');
@@ -889,7 +889,7 @@ export async function evalsPage() {
   node.innerHTML = `
     <div class="grid2 evalgrid" style="align-items:start">
       <div class="card">
-        <h3 style="margin:0 0 4px">New evaluation</h3>
+        <div class="between" style="margin-bottom:4px"><h3 style="margin:0" id="eh">New evaluation</h3><button class="btn xs ghost" id="cancelEdit" style="display:none">Cancel edit</button></div>
         <p class="hint">Tap a score for each shot and skill: 1 needs work, 5 strong. Skip anything you did not see today. They see it in their account straight away.</p>
         <label class="field" style="margin-top:14px"><span>Player</span><select class="inp" id="pl">${players.map((p) => `<option value="${p.id}">${esc(p.full_name || p.email)}</option>`).join('')}</select></label>
         <label class="field"><span>Overall <b id="ovl" style="color:var(--accent)">7</b>/10</span><input type="range" id="ov" min="1" max="10" value="7" style="width:100%"></label>
@@ -910,7 +910,7 @@ export async function evalsPage() {
         <div class="list">${(evs || []).length ? (evs || []).map((e) => `
           <div class="item"><div class="date"><b>${e.overall}</b><span>/10</span></div>
           <div class="body"><b>${esc(nameOf(nmap, e.player_id))}</b><span>${esc((e.focus_next || e.summary || '').slice(0, 90))}</span></div>
-          <span class="tiny muted">${rel(e.created_at)}</span></div>`).join('') : `<div class="empty"><b>No evaluations yet</b></div>`}</div>
+          <div class="acts"><span class="tiny muted">${rel(e.created_at)}</span><button class="btn xs ghost" data-ev="${e.id}">Edit</button></div></div>`).join('') : `<div class="empty"><b>No evaluations yet</b></div>`}</div>
       </div>
     </div>`;
 
@@ -940,10 +940,61 @@ export async function evalsPage() {
       }
     };
   });
-  node.querySelector('#save').onclick = async () => {
-    const btn = node.querySelector('#save'); btn.disabled = true;
-    const body = {
-      player_id: node.querySelector('#pl').value, coach_id: uid(),
+  const plSel = node.querySelector('#pl');
+  const eh = node.querySelector('#eh');
+  const cancelEdit = node.querySelector('#cancelEdit');
+  const saveBtn = node.querySelector('#save');
+  let editingId = null;
+  const clearScores = () => {
+    Object.keys(picks).forEach((k) => delete picks[k]);
+    node.querySelectorAll('.sc button').forEach((x) => x.classList.remove('on', 'pick'));
+  };
+  const resetForm = () => {
+    editingId = null;
+    clearScores();
+    ['#su', '#fn', '#st', '#wk', '#im'].forEach((sel) => { node.querySelector(sel).value = ''; });
+    ov.value = '7'; ovl.textContent = '7'; ovTouched = false;
+    eh.textContent = 'New evaluation';
+    cancelEdit.style.display = 'none';
+    saveBtn.textContent = 'Save evaluation';
+  };
+  const loadEval = (e) => {
+    resetForm();
+    editingId = e.id;
+    plSel.value = e.player_id;
+    plSel.dispatchEvent(new Event('change', { bubbles: true }));
+    ov.value = String(e.overall || 7); ovl.textContent = ov.value; ovTouched = true;
+    Object.entries(e.skills || {}).forEach(([k, v]) => {
+      if (k === '_v') return;
+      const box = node.querySelector(`.sc[data-k="${k}"]`);
+      if (!box) return;
+      picks[k] = Number(v);
+      box.querySelectorAll('button').forEach((x) => {
+        const n = Number(x.dataset.s);
+        x.classList.toggle('on', n <= Number(v));
+        x.classList.toggle('pick', n === Number(v));
+      });
+    });
+    node.querySelector('#su').value = e.summary || '';
+    node.querySelector('#fn').value = e.focus_next || '';
+    node.querySelector('#st').value = e.strengths || '';
+    node.querySelector('#wk').value = e.weaknesses || '';
+    node.querySelector('#im').value = e.improvements || '';
+    eh.textContent = 'Edit evaluation';
+    cancelEdit.style.display = '';
+    saveBtn.textContent = 'Update evaluation';
+    node.querySelector('.card').scrollIntoView({ block: 'start' });
+  };
+  cancelEdit.onclick = resetForm;
+  node.querySelectorAll('[data-ev]').forEach((b) => {
+    b.onclick = () => {
+      const e = (evs || []).find((x) => x.id === b.dataset.ev);
+      if (e) loadEval(e);
+    };
+  });
+  saveBtn.onclick = async () => {
+    const btn = saveBtn; btn.disabled = true;
+    const fields = {
       overall: Number(ov.value), skills: { _v: 2, ...picks },
       summary: node.querySelector('#su').value.trim() || null,
       focus_next: node.querySelector('#fn').value.trim() || null,
@@ -951,10 +1002,14 @@ export async function evalsPage() {
       weaknesses: node.querySelector('#wk').value.trim() || null,
       improvements: node.querySelector('#im').value.trim() || null,
     };
-    const { error } = await sb.from('evaluations').insert(body);
+    const q = editingId
+      ? sb.from('evaluations').update(fields).eq('id', editingId)
+      : sb.from('evaluations').insert({ ...fields, player_id: plSel.value, coach_id: uid() });
+    const { error } = await q;
     btn.disabled = false;
     if (error) return toast(error.message, 'bad');
-    toast('Evaluation saved, player notified', 'good'); refresh();
+    toast(editingId ? 'Evaluation updated' : 'Evaluation saved, player notified', 'good');
+    refresh();
   };
   searchSelect(node.querySelector('#pl'));
   return { title: 'Evaluations', sub: 'Score every shot, set the next focus', node };
