@@ -1,11 +1,11 @@
-import { sb, state, setting, loadSettings } from './db.js?v=1796858908';
-import { BUILD_ID } from './config.js?v=1796858908';
-import { can, canAny } from './perms.js?v=1796858908';
-import { penaltyModal } from './records.js?v=1796858908';
-import { notifyCardHTML, wireNotifyCard } from './notifycard.js?v=1796858908';
-import { EVAL_GROUPS } from './evaldefs.js?v=1796858908';
-import { esc, icon, toast, openModal, confirmBox, fmtDay, fmtTime, fmtDayLong, dnum, dmon, dow, money, rel, dayKey, cairoISO, todayStr, hhmm, hhmm12, hmparts, searchSelect, searchRows } from './ui.js?v=1796858908';
-import { openPalette } from './palette.js?v=1796858908';
+import { sb, state, setting, loadSettings } from './db.js?v=1796858909';
+import { BUILD_ID } from './config.js?v=1796858909';
+import { can, canAny } from './perms.js?v=1796858909';
+import { penaltyModal } from './records.js?v=1796858909';
+import { notifyCardHTML, wireNotifyCard } from './notifycard.js?v=1796858909';
+import { EVAL_GROUPS } from './evaldefs.js?v=1796858909';
+import { esc, icon, toast, openModal, confirmBox, fmtDay, fmtTime, fmtDayLong, dnum, dmon, dow, money, rel, dayKey, cairoISO, todayStr, hhmm, hhmm12, hmparts, searchSelect, searchRows } from './ui.js?v=1796858909';
+import { openPalette } from './palette.js?v=1796858909';
 
 const uid = () => state.session.user.id;
 const isAdmin = () => can('staff.manage');
@@ -104,7 +104,7 @@ export async function dash() {
     ${earningsCard}
     ${attCard}
     ${lateC.length ? `<div class="card" style="margin-top:16px;border-color:rgba(255,190,92,.45)"><div class="between" style="margin-bottom:10px"><h3 style="margin:0;color:#ffcb85">Late cancellation, decide (${lateC.length})</h3><span class="tiny muted">Not counted as used. Apply a penalty or not.</span></div><div class="list">${lateC.slice(0, 8).map((x) => `<div class="item"><div class="body"><b>${esc(nameOf(profs.map, x.player_id))}</b><span>${esc(x.sessions.title)} · ${esc(fmtDay(x.sessions.starts_at))} · ${esc(fmtTime(x.sessions.starts_at))}</span></div><a class="btn xs ghost" href="#/staff/player-attendance?p=${x.player_id}">Review</a></div>`).join('')}</div></div>` : ''}
-    <div class="grid2" style="margin-top:16px">
+    <div class="grid2 dashrow" style="margin-top:16px">
       <div class="card">
         <div class="between" style="margin-bottom:12px"><h3 style="margin:0">Today</h3><a class="tiny" style="color:var(--accent)" href="#/staff/sessions">Open schedule</a></div>
         <div class="list">${today.length ? today.map((s) => `

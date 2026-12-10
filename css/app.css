@@ -664,7 +664,11 @@ html[data-theme="light"] select.inp option,html[data-theme="light"] select.inp o
 .item .body span,.item .body small{overflow-wrap:anywhere}
 .item .body b{overflow-wrap:anywhere}
 @media(max-width:560px){
+  /* the dashboard's Today + Waiting row is two cards of long text and a button:
+     side by side on a phone it squeezes the text to a few characters per line */
+  .dashrow{grid-template-columns:1fr}
   .item{flex-wrap:wrap;align-items:flex-start}
+  .item .body{flex:1 1 150px}
   .item .acts{width:100%;justify-content:flex-start;margin-top:10px}
   .item .body b{white-space:normal;overflow:visible;text-overflow:clip}
   .grid2,.grid4{grid-template-columns:1fr 1fr;gap:12px}
