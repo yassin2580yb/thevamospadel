@@ -1,8 +1,8 @@
 /* First-run steps that sit in front of the waiting list: put the app on the home screen,
    then turn on notifications. Order is install, notifications, sign-up. Both steps can be
    skipped; the switch that turns the whole gate off lives in config.js. */
-import { isIOS, standalone } from './ui.js?v=1796858913';
-import { INSTALL_SKIPPABLE } from './config.js?v=1796858913';
+import { isIOS, standalone } from './ui.js?v=1797182390';
+import { INSTALL_SKIPPABLE } from './config.js?v=1797182390';
 
 const KI = 'vamos.install', KN = 'vamos.notif';
 const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };

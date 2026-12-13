@@ -1,11 +1,11 @@
-import { sb, state, setting, loadSettings } from './db.js?v=1796858913';
-import { BUILD_ID } from './config.js?v=1796858913';
-import { can, canAny } from './perms.js?v=1796858913';
-import { penaltyModal } from './records.js?v=1796858913';
-import { notifyCardHTML, wireNotifyCard } from './notifycard.js?v=1796858913';
-import { EVAL_GROUPS } from './evaldefs.js?v=1796858913';
-import { esc, icon, toast, openModal, confirmBox, fmtDay, fmtTime, fmtDayLong, dnum, dmon, dow, money, rel, dayKey, cairoISO, todayStr, hhmm, hhmm12, hmparts, searchSelect, searchRows } from './ui.js?v=1796858913';
-import { openPalette } from './palette.js?v=1796858913';
+import { sb, state, setting, loadSettings } from './db.js?v=1797182390';
+import { BUILD_ID } from './config.js?v=1797182390';
+import { can, canAny } from './perms.js?v=1797182390';
+import { penaltyModal } from './records.js?v=1797182390';
+import { notifyCardHTML, wireNotifyCard } from './notifycard.js?v=1797182390';
+import { EVAL_GROUPS } from './evaldefs.js?v=1797182390';
+import { esc, icon, toast, openModal, confirmBox, fmtDay, fmtTime, fmtDayLong, dnum, dmon, dow, money, rel, dayKey, cairoISO, todayStr, hhmm, hhmm12, hmparts, searchSelect, searchRows } from './ui.js?v=1797182390';
+import { openPalette } from './palette.js?v=1797182390';
 
 const uid = () => state.session.user.id;
 const isAdmin = () => can('staff.manage');
@@ -50,7 +50,7 @@ export async function dash() {
   const start = cairoISO(day, '00:00');
   const end = new Date(new Date(start).getTime() + 864e5).toISOString();
   const [ses, bks, pays, profs, accs] = await Promise.all([
-    sb.from('v_sessions').select('*').gte('starts_at', start).lt('starts_at', end).order('starts_at'),
+    sb.from('v_sessions').select('*').gte('starts_at', start).lt('starts_at', end).neq('status', 'cancelled').order('starts_at'),
     sb.from('bookings').select('*, sessions(*)').eq('status', 'requested').order('created_at'),
     sb.from('payments').select('*').eq('status', 'pending'),
     pmap(),
@@ -60,9 +60,18 @@ export async function dash() {
   const owed = accounts.reduce((a, x) => a + Math.max(Number(x.charged) - Number(x.paid), 0), 0);
   const active = profs.rows.filter((p) => p.role === 'player' && p.status === 'active').length;
   const pending = profs.rows.filter((p) => p.status === 'pending').length;
-  const today = ses.data || [];
-  const reqs = bks.data || [];
+  const today = (ses.data || []).filter((s) => s.status !== 'cancelled');
+  const reqs = (bks.data || []).filter((b) => !b.sessions || b.sessions.status !== 'cancelled');
   const pendingPays = pays.data || [];
+  /* A cancelled booking must never leave a phantom place taken: count only live
+     bookings on today's sessions instead of trusting the view's booked figure. */
+  let liveBooked = null;
+  if (today.length) {
+    const { data: tb, error: tbe } = await sb.from('bookings').select('session_id,status')
+      .in('session_id', today.map((s) => s.id)).in('status', ['requested', 'confirmed', 'attended']);
+    if (!tbe) { liveBooked = {}; (tb || []).forEach((b) => { liveBooked[b.session_id] = (liveBooked[b.session_id] || 0) + 1; }); }
+  }
+  const bookedOf = (s) => (liveBooked ? (liveBooked[s.id] || 0) : Number(s.booked || 0));
   const isCoach = state.me.role === 'coach';
   const earnRows = isCoach ? (((await sb.rpc('my_coach_earnings')).data) || []) : [];
   const thisMonth = cairoISO(day, '00:00').slice(0, 7);
@@ -109,8 +118,8 @@ export async function dash() {
         <div class="between" style="margin-bottom:12px"><h3 style="margin:0">Today</h3><a class="tiny" style="color:var(--accent)" href="#/staff/sessions">Open schedule</a></div>
         <div class="list">${today.length ? today.map((s) => `
           <div class="item"><div class="date"><b>${hmparts(s.starts_at).t}</b><span>${hmparts(s.starts_at).ap}</span></div>
-          <div class="body"><b>${esc(s.title)}</b><span style="display:block">${esc([s.coach_id && s.coach_id !== uid() ? (s.coach_name || 'No coach') : '', s.booked + '/' + s.capacity + ' booked', s.court_name || ''].filter(Boolean).join(' · '))}</span></div>
-          <span class="badge ${s.booked >= s.capacity ? 'r' : 'g'}">${s.booked >= s.capacity ? 'Full' : s.capacity - s.booked + ' left'}</span></div>`).join('')
+          <div class="body"><b>${esc(s.title)}</b><span style="display:block">${esc([s.coach_id && s.coach_id !== uid() ? (s.coach_name || 'No coach') : '', bookedOf(s) + '/' + s.capacity + ' booked', s.court_name || ''].filter(Boolean).join(' · '))}</span></div>
+          <span class="badge ${bookedOf(s) >= s.capacity ? 'r' : 'g'}">${bookedOf(s) >= s.capacity ? 'Full' : s.capacity - bookedOf(s) + ' left'}</span></div>`).join('')
           : `<div class="empty"><b>No sessions today</b><a href="#/staff/sessions" style="color:var(--accent)">Add one</a></div>`}</div>
       </div>
       <div class="col" style="gap:16px">
