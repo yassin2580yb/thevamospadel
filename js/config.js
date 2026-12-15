@@ -1,11 +1,11 @@
-export const BUILD_ID = '1797182390';
+export const BUILD_ID = '1797361742';
 
 /* Waiting-list gate. true = the whole app sits behind the waiting-list screen.
    false = normal app. This is the only switch. */
-export const WAITLIST_GATE = true;
+export const WAITLIST_GATE = false;
 /* the two steps in front of the waiting list: install the app, then notifications.
    Set false to drop them and land straight on the waiting list. */
-export const INSTALL_STEP = true;
+export const INSTALL_STEP = false;
 /* true = a small "continue in the browser" link lets a visitor past the install step */
 export const INSTALL_SKIPPABLE = true;
 /* the one password that lifts the gate; after it the app asks for a normal sign-in */
